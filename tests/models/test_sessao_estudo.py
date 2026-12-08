@@ -82,10 +82,11 @@ class TestSessaoEstudo(unittest.TestCase):
             },
         )
 
-    def test_ida_e_volta_do_dict(self):
+    def test_para_dict_alimenta_o_construtor(self):
         original = criar(tipo="academica", disciplina_id=3)
-        copia = SessaoEstudo.de_dict(original.para_dict())
-        self.assertEqual(original.para_dict(), copia.para_dict())
+        dados = original.para_dict()
+        copia = SessaoEstudo(**dados)
+        self.assertEqual(copia.para_dict(), dados)
         self.assertEqual(copia.data, date(2026, 10, 5))
 
     def test_resumo(self):

@@ -175,10 +175,11 @@ class TestTarefaPersistenciaEExibicao(unittest.TestCase):
             },
         )
 
-    def test_ida_e_volta_do_dict(self):
+    def test_para_dict_alimenta_o_construtor(self):
         original = criar(tipo="academica", disciplina_id=2, status="concluida")
-        copia = Tarefa.de_dict(original.para_dict())
-        self.assertEqual(original.para_dict(), copia.para_dict())
+        dados = original.para_dict()
+        copia = Tarefa(**dados)
+        self.assertEqual(copia.para_dict(), dados)
         self.assertEqual(copia.prazo, date(2026, 10, 15))
 
     def test_desvincular_disciplina(self):

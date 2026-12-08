@@ -59,12 +59,6 @@ class TestAvaliacao(unittest.TestCase):
     def test_nota_da_unidade_nao_e_salva(self):
         self.assertNotIn("nota_unidade", Avaliacao(1, 1, 1, 1, 1).para_dict())
 
-    def test_disciplina_e_obrigatoria_na_criacao(self):
-        for valor in (None, 0, True, "1"):
-            with self.subTest(valor=valor):
-                with self.assertRaises(ErroDeNegocio):
-                    Avaliacao(None, valor, 1, 1, 1)
-
     def test_desvincular_disciplina(self):
         avaliacao = Avaliacao(1, 5, 1, 1, 1)
         avaliacao.desvincular_disciplina()
@@ -76,27 +70,21 @@ class TestAvaliacao(unittest.TestCase):
             {"id": 1, "disciplina_id": 2, "unidade": 1, "me": 1.5, "principal": 6},
         )
 
-    def test_ida_e_volta_do_dict(self):
-        original = Avaliacao(1, 2, 2, 1.5, 6)
-        copia = Avaliacao.de_dict(original.para_dict())
-        self.assertEqual(original.para_dict(), copia.para_dict())
+    def test_avaliacao_sem_disciplina_e_aceita(self):
+        # Depois de remover a disciplina, a avaliação fica órfã (None) e é
+        # preservada. Que a disciplina exista ao REGISTRAR é regra do serviço.
+        self.assertIsNone(Avaliacao(1, None, 1, 1, 5).disciplina_id)
 
-    def test_de_dict_aceita_avaliacao_sem_disciplina(self):
-        # Depois de remover a disciplina, o JSON tem disciplina_id = None.
-        # O construtor exige disciplina, mas de_dict precisa carregar assim mesmo.
-        copia = Avaliacao.de_dict(
-            {"id": 1, "disciplina_id": None, "unidade": 1, "me": 1, "principal": 5}
-        )
-        self.assertIsNone(copia.disciplina_id)
-        self.assertEqual(copia.para_dict()["disciplina_id"], None)
+    def test_disciplina_id_invalido(self):
+        for valor in (0, -1, True, "1"):
+            with self.subTest(valor=valor):
+                with self.assertRaises(ErroDeNegocio):
+                    Avaliacao(1, valor, 1, 1, 1)
 
-    def test_de_dict_ignora_campos_desconhecidos(self):
-        # Os JSONs antigos têm o campo "titulo" ("UP1").
-        copia = Avaliacao.de_dict(
-            {"id": 1, "disciplina_id": 2, "titulo": "UP1",
-             "unidade": 1, "me": 1, "principal": 5}
-        )
-        self.assertEqual(copia.unidade, 1)
+    def test_para_dict_alimenta_o_construtor(self):
+        # o repositório recria a entidade com os valores do dict (via _entidade_de)
+        dados = Avaliacao(1, 2, 2, 1.5, 6).para_dict()
+        self.assertEqual(Avaliacao(**dados).para_dict(), dados)
 
     def test_str(self):
         texto = str(Avaliacao(3, 1, 1, 1.8, 6.5))

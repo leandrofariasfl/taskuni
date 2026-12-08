@@ -32,10 +32,10 @@ class TestConteudo(unittest.TestCase):
             {"id": 1, "disciplina_id": 2, "titulo": "Herança"},
         )
 
-    def test_ida_e_volta_do_dict(self):
-        original = Conteudo(1, 2, "Herança")
-        copia = Conteudo.de_dict(original.para_dict())
-        self.assertEqual(original.para_dict(), copia.para_dict())
+    def test_para_dict_alimenta_o_construtor(self):
+        # o repositório recria a entidade com os valores do dict (via _entidade_de)
+        dados = Conteudo(1, 2, "Herança").para_dict()
+        self.assertEqual(Conteudo(**dados).para_dict(), dados)
 
     def test_str_contem_o_titulo(self):
         self.assertIn("Herança", str(Conteudo(1, 2, "Herança")))

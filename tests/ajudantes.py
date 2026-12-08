@@ -13,10 +13,6 @@ class ItemFalso(EntidadeBase):
     def para_dict(self):
         return {"id": self.id, "nome": self.nome}
 
-    @classmethod
-    def de_dict(cls, dados):
-        return cls(dados["id"], dados["nome"])
-
 
 class AtividadeFalsa(Atividade):
     def resumo(self, nome_disciplina=None):
@@ -25,14 +21,10 @@ class AtividadeFalsa(Atividade):
     def para_dict(self):
         return {"id": self.id, "tipo": self.tipo, "disciplina_id": self.disciplina_id}
 
-    @classmethod
-    def de_dict(cls, dados):
-        return cls(dados["id"], dados["tipo"], dados["disciplina_id"])
-
 
 class RepoFalso(Repositorio):
     def _nome_arquivo(self):
         return "itens"
 
     def _entidade_de(self, dados):
-        return ItemFalso.de_dict(dados)
+        return ItemFalso(dados["id"], dados["nome"])

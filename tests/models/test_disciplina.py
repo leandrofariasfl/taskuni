@@ -35,14 +35,10 @@ class TestDisciplina(unittest.TestCase):
             {"id": 1, "nome": "POO", "professor": "Fernando"},
         )
 
-    def test_ida_e_volta_do_dict(self):
-        original = Disciplina(1, "POO", "Fernando")
-        copia = Disciplina.de_dict(original.para_dict())
-        self.assertEqual(original.para_dict(), copia.para_dict())
-
-    def test_de_dict_sem_professor(self):
-        copia = Disciplina.de_dict({"id": 2, "nome": "BD"})
-        self.assertIsNone(copia.professor)
+    def test_para_dict_alimenta_o_construtor(self):
+        # o repositório recria a entidade com os valores do dict (via _entidade_de)
+        dados = Disciplina(1, "POO", "Fernando").para_dict()
+        self.assertEqual(Disciplina(**dados).para_dict(), dados)
 
     def test_str_com_e_sem_professor(self):
         self.assertIn("Fernando", str(Disciplina(1, "POO", "Fernando")))
