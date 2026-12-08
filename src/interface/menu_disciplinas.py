@@ -1,122 +1,57 @@
-"""Interface de terminal para disciplinas."""
+"""Menu de disciplinas: só coleta entradas e mostra mensagens."""
 
-from ..academico import disciplinas as dominio
-
-
-def _ler_id(pergunta):
-    texto = input(pergunta).strip()
-
-    if not texto.isdigit():
-        print("[ERRO] ID inválido.")
-        return None
-
-    return int(texto)
+from .menu import Menu
 
 
-def _mostrar_erros(erros):
-    print("[ERRO] Não foi possível concluir a operação:")
+class MenuDisciplinas(Menu):
+    titulo = "DISCIPLINAS"
 
-    for erro in erros:
-        print(" -", erro)
+    def __init__(self, servico, leitor=None):
+        super().__init__(leitor)
+        self._servico = servico
 
+    def opcoes(self):
+        return {
+            "1": ("Adicionar", self.adicionar),
+            "2": ("Listar", self.listar),
+            "3": ("Atualizar", self.atualizar),
+            "4": ("Remover", self.remover),
+        }
 
-def menu_disciplinas():
-    opcoes = {
-        "1": adicionar_disciplina,
-        "2": listar_disciplinas,
-        "3": atualizar_disciplina,
-        "4": remover_disciplina,
-    }
+    def adicionar(self):
+        nome = self._leitor.ler_texto("Nome da disciplina: ")
+        professor = self._leitor.ler_texto("Professor (opcional): ")
 
-    while True:
-        print("\n------------------------")
-        print("      DISCIPLINAS")
-        print("------------------------\n")
+        self._servico.adicionar(nome, professor)
+        self._leitor.mostrar_ok("Disciplina adicionada com sucesso.")
 
-        print("1 - Adicionar")
-        print("2 - Listar")
-        print("3 - Atualizar")
-        print("4 - Remover")
-        print("0 - Voltar")
+    def listar(self):
+        disciplinas = self._servico.listar()
 
-        escolha = input("\nEscolha uma opção: ").strip()
-
-        if escolha == "0":
+        if not disciplinas:
+            self._leitor.mostrar_aviso("Nenhuma disciplina cadastrada.")
             return
 
-        acao = opcoes.get(escolha)
+        for disciplina in disciplinas:
+            print(disciplina)
 
-        if acao is None:
-            print("\n[ERRO] Opção inválida.")
-            continue
+    def atualizar(self):
+        disciplina_id = self._leitor.ler_id("ID da disciplina: ")
 
-        acao()
+        if disciplina_id is None:
+            return
 
+        nome = self._leitor.ler_texto("Novo nome (Enter mantém): ")
 
-def adicionar_disciplina():
-    nome = input("Nome da disciplina: ").strip()
-    professor = input("Professor (opcional): ").strip()
+        # Enter (texto vazio) vira None, que no serviço significa "manter"
+        self._servico.atualizar(disciplina_id, nome=nome or None)
+        self._leitor.mostrar_ok("Disciplina atualizada com sucesso.")
 
-    disciplina, erros = dominio.adicionar_disciplina(
-        nome,
-        professor,
-    )
+    def remover(self):
+        disciplina_id = self._leitor.ler_id("ID da disciplina: ")
 
-    if erros:
-        _mostrar_erros(erros)
-        return
+        if disciplina_id is None:
+            return
 
-    print("[OK] Disciplina adicionada com sucesso.")
-
-
-def listar_disciplinas():
-    disciplinas = dominio.listar_disciplinas()
-
-    if not disciplinas:
-        print("[AVISO] Nenhuma disciplina cadastrada.")
-        return
-
-    for disciplina in disciplinas:
-        professor = disciplina.get("professor") or "Não informado"
-
-        print(
-            f"[{disciplina['id']}] "
-            f"{disciplina['nome']} | "
-            f"Professor: {professor}"
-        )
-
-
-def atualizar_disciplina():
-    disciplina_id = _ler_id("ID da disciplina: ")
-
-    if disciplina_id is None:
-        return
-
-    nome = input("Novo nome (Enter mantém): ").strip()
-
-    disciplina, erros = dominio.atualizar_disciplina(
-        disciplina_id,
-        nome=nome if nome else None,
-    )
-
-    if erros:
-        _mostrar_erros(erros)
-        return
-
-    print("[OK] Disciplina atualizada com sucesso.")
-
-
-def remover_disciplina():
-    disciplina_id = _ler_id("ID da disciplina: ")
-
-    if disciplina_id is None:
-        return
-
-    sucesso, erros = dominio.remover_disciplina(disciplina_id)
-
-    if erros:
-        _mostrar_erros(erros)
-        return
-
-    if sucesso:
-        print("[OK] Disciplina removida com sucesso.")
+        self._servico.remover(disciplina_id)
+        self._leitor.mostrar_ok("Disciplina removida com sucesso.")
