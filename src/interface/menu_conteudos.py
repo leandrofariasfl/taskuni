@@ -1,137 +1,61 @@
-"""Interface de terminal para conteúdos."""
+"""Menu de conteúdos: só coleta entradas e mostra mensagens."""
 
-from ..academico import conteudos as dominio
-from ..academico import disciplinas as dominio_disciplinas
-
-
-def _ler_id(pergunta):
-    texto = input(pergunta).strip()
-
-    if not texto.isdigit():
-        print("[ERRO] ID inválido.")
-        return None
-
-    return int(texto)
+from .menu import Menu
 
 
-def _mostrar_erros(erros):
-    print("[ERRO] Não foi possível concluir a operação:")
+class MenuConteudos(Menu):
+    titulo = "CONTEÚDOS"
 
-    for erro in erros:
-        print(" -", erro)
+    def __init__(self, servico, leitor=None):
+        super().__init__(leitor)
+        self._servico = servico
 
+    def opcoes(self):
+        return {
+            "1": ("Adicionar", self.adicionar),
+            "2": ("Listar", self.listar),
+            "3": ("Atualizar", self.atualizar),
+            "4": ("Remover", self.remover),
+        }
 
-def menu_conteudos():
-    opcoes = {
-        "1": adicionar_conteudo,
-        "2": listar_conteudos,
-        "3": atualizar_conteudo,
-        "4": remover_conteudo,
-    }
+    def adicionar(self):
+        disciplina_id = self._leitor.ler_id("ID da disciplina: ")
 
-    while True:
-        print("\n------------------------")
-        print("        CONTEÚDOS")
-        print("------------------------\n")
-
-        print("1 - Adicionar")
-        print("2 - Listar")
-        print("3 - Atualizar")
-        print("4 - Remover")
-        print("0 - Voltar")
-
-        escolha = input("\nEscolha uma opção: ").strip()
-
-        if escolha == "0":
+        if disciplina_id is None:
             return
 
-        acao = opcoes.get(escolha)
+        titulo = self._leitor.ler_texto("Título do conteúdo: ")
 
-        if acao is None:
-            print("\n[ERRO] Opção inválida.")
-            continue
+        self._servico.adicionar(disciplina_id, titulo)
+        self._leitor.mostrar_ok("Conteúdo adicionado com sucesso.")
 
-        acao()
+    def listar(self):
+        conteudos = self._servico.listar()
 
+        if not conteudos:
+            self._leitor.mostrar_aviso("Nenhum conteúdo cadastrado.")
+            return
 
-def adicionar_conteudo():
-    disciplina_id = _ler_id("ID da disciplina: ")
+        for conteudo in conteudos:
+            nome = self._servico.nome_disciplina(conteudo.disciplina_id)
+            print(f"{conteudo} | Disciplina: {nome}")
 
-    if disciplina_id is None:
-        return
+    def atualizar(self):
+        conteudo_id = self._leitor.ler_id("ID do conteúdo: ")
 
-    titulo = input("Título do conteúdo: ").strip()
+        if conteudo_id is None:
+            return
 
-    conteudo, erros = dominio.adicionar_conteudo(
-        disciplina_id,
-        titulo,
-    )
+        titulo = self._leitor.ler_texto("Novo título: ")
 
-    if erros:
-        _mostrar_erros(erros)
-        return
+        self._servico.atualizar(conteudo_id, titulo)
+        self._leitor.mostrar_ok("Conteúdo atualizado com sucesso.")
 
-    print("[OK] Conteúdo adicionado com sucesso.")
+    def remover(self):
+        conteudo_id = self._leitor.ler_id("ID do conteúdo: ")
 
+        if conteudo_id is None:
+            return
 
-def listar_conteudos():
-    conteudos = dominio.listar_conteudos()
-
-    if not conteudos:
-        print("[AVISO] Nenhum conteúdo cadastrado.")
-        return
-
-    for conteudo in conteudos:
-        nome_disciplina = _nome_disciplina(
-            conteudo["disciplina_id"]
-        )
-
-        print(
-            f"[{conteudo['id']}] "
-            f"{conteudo['titulo']} | "
-            f"Disciplina: {nome_disciplina}"
-        )
-
-
-def atualizar_conteudo():
-    conteudo_id = _ler_id("ID do conteúdo: ")
-
-    if conteudo_id is None:
-        return
-
-    titulo = input("Novo título: ").strip()
-
-    conteudo, erros = dominio.atualizar_conteudo(
-        conteudo_id,
-        titulo,
-    )
-
-    if erros:
-        _mostrar_erros(erros)
-        return
-
-    print("[OK] Conteúdo atualizado com sucesso.")
-
-
-def remover_conteudo():
-    conteudo_id = _ler_id("ID do conteúdo: ")
-
-    if conteudo_id is None:
-        return
-
-    sucesso, erros = dominio.remover_conteudo(conteudo_id)
-
-    if erros:
-        _mostrar_erros(erros)
-        return
-
-    if sucesso:
-        print("[OK] Conteúdo removido com sucesso.")
-
-def _nome_disciplina(disciplina_id):
-    disciplina = dominio_disciplinas.buscar_disciplina(disciplina_id)
-
-    if disciplina is None:
-        return "Disciplina desconhecida"
-
-    return disciplina["nome"]
+        self._servico.remover(conteudo_id)
+        self._leitor.mostrar_ok("Conteúdo removido com sucesso.")
