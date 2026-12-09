@@ -9,4 +9,15 @@ class RepoSessoes(Repositorio):
         return "sessoes_estudo"
 
     def _entidade_de(self, dados):
-        return SessaoEstudo.de_dict(dados)
+        return SessaoEstudo.de_dict(dados)    
+    
+    def desvincular_disciplina(self, disciplina_id):
+        
+        sessoes = self._carregar()
+
+        for sessao in sessoes:
+            if sessao.disciplina_id == disciplina_id:
+                sessao.desvincular_disciplina()
+
+        self._gravar(sessoes)
+    
