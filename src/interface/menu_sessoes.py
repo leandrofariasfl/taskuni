@@ -1,244 +1,90 @@
-"""Interface de terminal para sessões de estudo."""
+"""Menu de terminal para registrar e consultar sessões de estudo."""
 
-from ..estudos import sessoes as dominio
-
-
-def _converter_id(texto):
-    try:
-        numero = int(texto)
-    except ValueError:
-        return None
-
-    if numero <= 0:
-        return None
-
-    return numero
+from .menu import Menu
+from ..repositories.armazenamento_json import ArmazenamentoJSON
+from ..repositories.repo_disciplinas import RepoDisciplinas
+from ..repositories.repo_sessoes_estudo import RepoSessoesEstudo
+from ..services.servico_sessoes_estudo import ServicoSessoesEstudo
 
 
-def _ler_id(pergunta):
-    id_lido = _converter_id(input(pergunta).strip())
+class MenuSessoes(Menu):
+    titulo = "SESSÕES DE ESTUDO"
 
-    if id_lido is None:
-        print("[ERRO] ID inválido.")
+    def __init__(self, servico, leitor=None):
+        super().__init__(leitor)
+        self._servico = servico
 
-    return id_lido
+    def opcoes(self):
+        return {
+            "1": ("Registrar sessão", self.adicionar),
+            "2": ("Listar sessões", self.listar),
+            "3": ("Remover sessão", self.remover),
+        }
 
+    def adicionar(self):
+        tipo = self._leitor.escolher("Tipo da sessão:", ("academica", "pessoal"))
+        if tipo is None:
+            return
 
-def _ler_minutos(pergunta):
-    texto = input(pergunta).strip()
+        disciplina_id = None
+        if tipo == "academica":
+            disciplinas = self._servico.listar_disciplinas()
+            if disciplinas:
+                for disciplina in disciplinas:
+                    print(f"  [{disciplina.id}] {disciplina.nome}")
+                vincular = self._leitor.escolher(
+                    "Vincular a uma disciplina?", ("sim", "nao")
+                )
+                if vincular is None:
+                    return
+                if vincular == "sim":
+                    disciplina_id = self._leitor.ler_id("ID da disciplina: ")
+                    if disciplina_id is None:
+                        return
+            else:
+                self._leitor.mostrar_aviso(
+                    "Nenhuma disciplina cadastrada. A sessão ficará sem disciplina."
+                )
 
-    if not texto.isdigit():
-        print("[ERRO] Duração inválida.")
-        return None
+        assunto = self._leitor.ler_texto("Assunto estudado: ")
+        duracao = self._leitor.ler_minutos("Duração em minutos: ")
+        if duracao is None:
+            return
+        data = self._leitor.ler_texto("Data (AAAA-MM-DD): ")
 
-    minutos = int(texto)
-
-    if minutos <= 0:
-        print("[ERRO] A duração deve ser maior que zero.")
-        return None
-
-    return minutos
-
-
-def _escolher(pergunta, opcoes):
-    print(pergunta)
-
-    for numero, opcao in enumerate(opcoes, start=1):
-        print(f"  {numero} - {opcao}")
-
-    texto = input("Opção: ").strip()
-
-    if not texto.isdigit():
-        print("[ERRO] Opção inválida.")
-        return None
-
-    numero = int(texto)
-
-    if not 1 <= numero <= len(opcoes):
-        print("[ERRO] Opção inválida.")
-        return None
-
-    return opcoes[numero - 1]
-
-
-def _mostrar_erros(erros):
-    print("[ERRO] Não foi possível concluir a operação:")
-
-    for erro in erros:
-        print(" -", erro)
-
-
-def _mostrar_disciplinas(disciplinas):
-    print("Disciplinas cadastradas:")
-
-    for disciplina in disciplinas:
-        print(
-            f"  [{disciplina['id']}] "
-            f"{disciplina['nome']}"
+        sessao = self._servico.adicionar(tipo, disciplina_id, assunto, duracao, data)
+        self._leitor.mostrar_ok("Sessão registrada com sucesso.")
+        nome = (
+            self._servico.nome_disciplina(disciplina_id)
+            if disciplina_id is not None else None
         )
+        print(sessao.resumo(nome))
 
+    def listar(self):
+        sessoes = self._servico.listar()
+        if not sessoes:
+            self._leitor.mostrar_aviso("Nenhuma sessão registrada.")
+            return
 
-def _nome_disciplina(disciplina_id, disciplinas):
-    for disciplina in disciplinas:
-        if disciplina["id"] == disciplina_id:
-            return disciplina["nome"]
+        for sessao in sessoes:
+            nome = (
+                self._servico.nome_disciplina(sessao.disciplina_id)
+                if sessao.disciplina_id is not None else None
+            )
+            print(sessao.resumo(nome))
 
-    return "Disciplina desconhecida"
-
-
-def _formatar(sessao, disciplinas):
-    tipo = sessao.get("tipo", "academica")
-
-    if tipo == "pessoal":
-        origem = "Pessoal"
-
-    elif sessao.get("disciplina_id") is None:
-        origem = "Acadêmica"
-
-    else:
-        origem = _nome_disciplina(
-            sessao["disciplina_id"],
-            disciplinas,
-        )
-
-    return (
-        f"[{sessao.get('id', '?')}] "
-        f"{sessao.get('assunto', '?')} | "
-        f"{origem} | "
-        f"{sessao.get('duracao_min', '?')} min | "
-        f"{sessao.get('data', '?')}"
-    )
+    def remover(self):
+        sessao_id = self._leitor.ler_id("ID da sessão: ")
+        if sessao_id is None:
+            return
+        self._servico.remover(sessao_id)
+        self._leitor.mostrar_ok("Sessão removida com sucesso.")
 
 
 def menu_sessoes():
-    opcoes = {
-        "1": adicionar_sessao,
-        "2": listar_sessoes,
-        "3": remover_sessao,
-    }
-
-    while True:
-        print("\n------------------------")
-        print("    SESSÕES DE ESTUDO")
-        print("------------------------\n")
-
-        print("1 - Registrar sessão")
-        print("2 - Listar sessões")
-        print("3 - Remover sessão")
-        print("0 - Voltar")
-
-        escolha = input("\nEscolha uma opção: ").strip()
-
-        if escolha == "0":
-            return
-
-        acao = opcoes.get(escolha)
-
-        if acao is None:
-            print("\n[ERRO] Opção inválida.")
-            continue
-
-        acao()
-
-
-def adicionar_sessao():
-    tipo = _escolher(
-        "Tipo da sessão:",
-        dominio.TIPOS,
-    )
-
-    if tipo is None:
-        return
-
-    disciplinas = dominio.listar_disciplinas()
-    disciplina_id = None
-
-    if tipo == "academica":
-        if disciplinas:
-            _mostrar_disciplinas(disciplinas)
-
-            vincular = _escolher(
-                "Deseja vincular a sessão a uma disciplina?",
-                ("sim", "nao"),
-            )
-
-            if vincular is None:
-                return
-
-            if vincular == "sim":
-                disciplina_id = _ler_id(
-                    "ID da disciplina: "
-                )
-
-                if disciplina_id is None:
-                    return
-
-        else:
-            print(
-                "[AVISO] Nenhuma disciplina cadastrada. "
-                "A sessão será registrada sem disciplina."
-            )
-
-    assunto = input("Assunto estudado: ").strip()
-
-    duracao_min = _ler_minutos(
-        "Duração em minutos: "
-    )
-
-    if duracao_min is None:
-        return
-
-    data = input(
-        "Data (AAAA-MM-DD): "
-    ).strip()
-
-    sessao, erros = dominio.adicionar_sessao(
-        tipo,
-        disciplina_id,
-        assunto,
-        duracao_min,
-        data,
-    )
-
-    if erros:
-        _mostrar_erros(erros)
-        return
-
-    print("[OK] Sessão registrada com sucesso.")
-    print(
-        _formatar(
-            sessao,
-            dominio.listar_disciplinas(),
-        )
-    )
-
-
-def listar_sessoes():
-    sessoes = dominio.listar_sessoes()
-
-    if not sessoes:
-        print("[AVISO] Nenhuma sessão registrada.")
-        return
-
-    disciplinas = dominio.listar_disciplinas()
-
-    for sessao in sessoes:
-        print(_formatar(sessao, disciplinas))
-
-
-def remover_sessao():
-    sessao_id = _ler_id("ID da sessão: ")
-
-    if sessao_id is None:
-        return
-
-    sucesso, erros = dominio.remover_sessao(
-        sessao_id
-    )
-
-    if erros:
-        _mostrar_erros(erros)
-        return
-
-    if sucesso:
-        print("[OK] Sessão removida com sucesso.")
+    """Monta as dependências usadas pelo aplicativo de terminal."""
+    armazenamento = ArmazenamentoJSON("src/dados")
+    repo_sessoes = RepoSessoesEstudo(armazenamento)
+    repo_disciplinas = RepoDisciplinas(armazenamento)
+    servico = ServicoSessoesEstudo(repo_sessoes, repo_disciplinas)
+    MenuSessoes(servico).executar()
