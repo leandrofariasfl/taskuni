@@ -4,7 +4,7 @@ from ..excecoes import ErroDeNegocio
 from ..models.sessao_estudo import SessaoEstudo
 
 
-class ServicoSessoesEstudo:
+class ServicoSessoes:
     def __init__(self, repo_sessoes, repo_disciplinas):
         self._repo_sessoes = repo_sessoes
         self._repo_disciplinas = repo_disciplinas

@@ -4,7 +4,7 @@ from ..models.sessao_estudo import SessaoEstudo
 from .repositorio import Repositorio
 
 
-class RepoSessoesEstudo(Repositorio):
+class RepoSessoes(Repositorio):
     def _nome_arquivo(self):
         return "sessoes_estudo"
 
