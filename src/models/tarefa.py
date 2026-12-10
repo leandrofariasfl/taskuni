@@ -14,6 +14,7 @@ PONTOS_IMPORTANCIA = {"baixa": 1, "media": 2, "alta": 3}
 
 
 def _normalizar_opcao(valor, opcoes, mensagem):
+    """Tira espaços, põe em minúsculas e confere se está entre as opções."""
     if isinstance(valor, str):
         valor = valor.strip().lower()
 
