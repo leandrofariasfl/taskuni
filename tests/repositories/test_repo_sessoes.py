@@ -16,6 +16,11 @@ class TestRepoSessoes(unittest.TestCase):
     def _sessao(self, disciplina_id):
         return SessaoEstudo(None, "academica", disciplina_id, "POO", 60, "2026-10-05")
 
+    def test_adicionar_e_listar_recria_a_entidade(self):
+        self.repo.adicionar(self._sessao(1))
+        self.repo.adicionar(self._sessao(1))  # a 2ª leitura passa por _entidade_de
+        self.assertEqual(len(self.repo.listar()), 2)
+
     def test_desvincular_disciplina(self):
         self.repo.adicionar(self._sessao(1))
         self.repo.adicionar(self._sessao(1))
