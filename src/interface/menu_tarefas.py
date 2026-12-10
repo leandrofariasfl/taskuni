@@ -1,8 +1,6 @@
-"""Menu de tarefas: entradas, mensagens e ligação com o domínio."""
+"""Menu de tarefas: só coleta entradas e mostra mensagens."""
 
-from ..sistema import analise_tarefas as prioridade
-from ..academico import tarefas as dominio
-
+from .menu import Menu
 
 ROTULOS_FAIXA = {
     "alta": "ALTA atenção",
@@ -11,424 +9,238 @@ ROTULOS_FAIXA = {
 }
 
 
-def menu_tarefas():
-    opcoes = {
-        "1": adicionar_tarefa,
-        "2": listar_tarefas,
-        "3": mostrar_prioridades,
-        "4": mostrar_alertas,
-        "5": editar_tarefa,
-        "6": concluir_tarefa,
-        "7": reabrir_tarefa,
-    }
+class MenuTarefas(Menu):
+    titulo = "TAREFAS"
 
-    while True:
-        print("\n------------------------")
-        print("         TAREFAS")
-        print("------------------------\n")
+    def __init__(self, servico, leitor=None):
+        super().__init__(leitor)
+        self._servico = servico
 
-        print("1 - Adicionar")
-        print("2 - Listar")
-        print("3 - Prioridades")
-        print("4 - Alertas")
-        print("5 - Editar")
-        print("6 - Concluir")
-        print("7 - Reabrir")
-        print("0 - Voltar")
+    def opcoes(self):
+        return {
+            "1": ("Adicionar", self.adicionar),
+            "2": ("Listar", self.listar),
+            "3": ("Prioridades", self.mostrar_prioridades),
+            "4": ("Alertas", self.mostrar_alertas),
+            "5": ("Editar", self.editar),
+            "6": ("Concluir", self.concluir),
+            "7": ("Reabrir", self.reabrir),
+        }
 
-        escolha = input("\nEscolha uma opção: ").strip()
+    # --- apoio ---
 
-        if escolha == "0":
+    def _resumo(self, tarefa):
+        nome = self._servico.nome_disciplina(tarefa.disciplina_id)
+        return tarefa.resumo(nome)
+
+    def _mostrar_disciplinas(self, disciplinas):
+        print("Disciplinas cadastradas:")
+
+        for disciplina in disciplinas:
+            print(f"  [{disciplina.id}] {disciplina.nome}")
+
+    def _cancelar(self):
+        self._leitor.mostrar_aviso("Cadastro cancelado.")
+
+    # --- opções ---
+
+    def adicionar(self):
+        titulo = self._leitor.ler_texto("Título: ")
+        descricao = self._leitor.ler_texto("Descrição: ")
+
+        tipo = self._leitor.escolher(
+            "Tipo da tarefa:", self._servico.TIPOS, permitir_vazio=True,
+        )
+
+        if tipo is None:
+            self._cancelar()
             return
 
-        acao = opcoes.get(escolha)
+        disciplina_id = None
 
-        if acao is None:
-            print("\n[ERRO] Opção inválida.")
-            continue
+        if tipo == "academica":
+            disciplinas = self._servico.listar_disciplinas()
 
-        acao()
+            if disciplinas:
+                self._mostrar_disciplinas(disciplinas)
 
+                vincular = self._leitor.escolher(
+                    "Deseja vincular a tarefa a uma disciplina?",
+                    ("sim", "nao"),
+                    permitir_vazio=True,
+                )
 
-def _converter_id(texto):
-    try:
-        numero = int(texto)
-    except ValueError:
-        return None
-
-    if numero <= 0:
-        return None
-
-    return numero
-
-
-def _ler_id(pergunta):
-    id_lido = _converter_id(input(pergunta).strip())
-
-    if id_lido is None:
-        print("[ERRO] ID inválido.")
-
-    return id_lido
-
-
-def _escolher(pergunta, opcoes):
-    print(pergunta)
-
-    for numero, opcao in enumerate(opcoes, start=1):
-        print(f"  {numero} - {opcao}")
-
-    texto = input("Opção: ").strip()
-
-    if texto == "":
-        return None
-
-    if texto.isdigit() and 1 <= int(texto) <= len(opcoes):
-        return opcoes[int(texto) - 1]
-
-    print("[ERRO] Opção inválida.")
-    return None
-
-
-def _mostrar_erros(erros):
-    print("[ERRO] Não foi possível concluir a operação:")
-
-    for erro in erros:
-        print(" -", erro)
-
-
-def _mostrar_disciplinas(disciplinas):
-    print("Disciplinas cadastradas:")
-
-    for disciplina in disciplinas:
-        print(f"  [{disciplina['id']}] {disciplina['nome']}")
-
-
-def _nome_disciplina(disciplina_id, disciplinas):
-    for disciplina in disciplinas:
-        if disciplina["id"] == disciplina_id:
-            return disciplina["nome"]
-
-    return "Disciplina desconhecida"
-
-
-def _formatar(tarefa, disciplinas):
-    if tarefa.get("tipo") == "pessoal":
-        origem = "Pessoal"
-
-    elif tarefa.get("disciplina_id") is None:
-        origem = "Acadêmica"
-
-    else:
-        origem = _nome_disciplina(
-            tarefa["disciplina_id"],
-            disciplinas,
-        )
-
-    texto = (
-        f"[{tarefa.get('id', '?')}] "
-        f"{tarefa.get('titulo', '?')} | "
-        f"{origem} | "
-        f"Prazo: {tarefa.get('prazo', '?')} | "
-        f"Importância: {tarefa.get('importancia', '?')} | "
-        f"Status: {tarefa.get('status', '?')}"
-    )
-
-    if prioridade.esta_atrasada(tarefa):
-        texto += " | ATRASADA"
-
-    return texto
-
-
-def _pedir_tarefa():
-    id_tarefa = _ler_id("ID da tarefa: ")
-
-    if id_tarefa is None:
-        return None
-
-    tarefa = dominio.buscar_tarefa(id_tarefa)
-
-    if tarefa is None:
-        print("[ERRO] Tarefa não encontrada.")
-
-    return tarefa
-
-
-def adicionar_tarefa():
-    disciplinas = dominio.listar_disciplinas()
-
-    titulo = input("Título: ").strip()
-    descricao = input("Descrição: ").strip()
-
-    tipo = _escolher(
-        "Tipo da tarefa:",
-        dominio.TIPOS,
-    )
-
-    if tipo is None:
-        print("[AVISO] Cadastro cancelado.")
-        return
-
-    disciplina_id = None
-
-    if tipo == "academica":
-        if disciplinas:
-            _mostrar_disciplinas(disciplinas)
-
-            vincular = _escolher(
-                "Deseja vincular a tarefa a uma disciplina?",
-                ("sim", "nao"),
-            )
-
-            if vincular is None:
-                print("[AVISO] Cadastro cancelado.")
-                return
-
-            if vincular == "sim":
-                disciplina_id = _ler_id("ID da disciplina: ")
-
-                if disciplina_id is None:
+                if vincular is None:
+                    self._cancelar()
                     return
 
-        else:
-            print(
-                "[AVISO] Nenhuma disciplina cadastrada. "
-                "A tarefa será criada sem disciplina."
-            )
+                if vincular == "sim":
+                    disciplina_id = self._leitor.ler_id("ID da disciplina: ")
 
-    prazo = input("Prazo (AAAA-MM-DD): ").strip()
+                    if disciplina_id is None:
+                        return
+            else:
+                self._leitor.mostrar_aviso(
+                    "Nenhuma disciplina cadastrada. A tarefa será criada sem disciplina."
+                )
 
-    importancia = _escolher(
-        "Importância:",
-        dominio.IMPORTANCIAS,
-    )
+        prazo = self._leitor.ler_texto("Prazo (AAAA-MM-DD): ")
 
-    if importancia is None:
-        print("[AVISO] Cadastro cancelado.")
-        return
-
-    tarefa, erros = dominio.criar_tarefa(
-        titulo,
-        descricao,
-        tipo,
-        disciplina_id,
-        prazo,
-        importancia,
-        disciplinas,
-    )
-
-    if erros:
-        _mostrar_erros(erros)
-        return
-
-    salva = dominio.salvar_nova(tarefa)
-
-    print("[OK] Tarefa adicionada com sucesso.")
-    print(_formatar(salva, disciplinas))
-
-
-def listar_tarefas():
-    tarefas = dominio.listar_todas()
-
-    if not tarefas:
-        print("[AVISO] Nenhuma tarefa cadastrada.")
-        return
-
-    filtro = _escolher(
-        "Mostrar quais tarefas?",
-        ("todas", "pendente", "concluida"),
-    )
-
-    if filtro is None:
-        return
-
-    status = None if filtro == "todas" else filtro
-
-    encontradas = dominio.filtrar_tarefas(
-        tarefas,
-        status=status,
-    )
-
-    if not encontradas:
-        print("[AVISO] Nenhuma tarefa encontrada com esse filtro.")
-        return
-
-    disciplinas = dominio.listar_disciplinas()
-
-    for tarefa in dominio.ordenar_por_prazo(encontradas):
-        print(_formatar(tarefa, disciplinas))
-
-
-def mostrar_prioridades():
-    tarefas = dominio.listar_todas()
-
-    itens = prioridade.ordenar_por_prioridade(tarefas)
-
-    if not itens:
-        print("[AVISO] Nenhuma tarefa pendente.")
-        return
-
-    disciplinas = dominio.listar_disciplinas()
-
-    for tarefa, info in itens:
-        rotulo = ROTULOS_FAIXA[info["faixa"]]
-
-        print(
-            f"[{rotulo} | {info['pontuacao']} pts] "
-            f"{_formatar(tarefa, disciplinas)}"
+        importancia = self._leitor.escolher(
+            "Importância:", self._servico.IMPORTANCIAS, permitir_vazio=True,
         )
 
+        if importancia is None:
+            self._cancelar()
+            return
 
-def mostrar_alertas():
-    tarefas = dominio.listar_todas()
-    disciplinas = dominio.listar_disciplinas()
+        tarefa = self._servico.adicionar(
+            titulo, descricao, tipo, disciplina_id, prazo, importancia,
+        )
 
-    atrasadas = prioridade.listar_atrasadas(tarefas)
-    proximas = prioridade.listar_proximas(tarefas)
+        self._leitor.mostrar_ok("Tarefa adicionada com sucesso.")
+        print(self._resumo(tarefa))
 
-    print("\nTarefas atrasadas:")
+    def listar(self):
+        if not self._servico.listar():
+            self._leitor.mostrar_aviso("Nenhuma tarefa cadastrada.")
+            return
 
-    if atrasadas:
-        for tarefa in dominio.ordenar_por_prazo(atrasadas):
-            print(" ", _formatar(tarefa, disciplinas))
-    else:
-        print("  [AVISO] Nenhuma.")
+        filtro = self._leitor.escolher(
+            "Mostrar quais tarefas?",
+            ("todas", "pendente", "concluida"),
+            permitir_vazio=True,
+        )
 
-    print("\nTarefas próximas (hoje até 7 dias):")
+        if filtro is None:
+            return
 
-    if proximas:
-        for tarefa in dominio.ordenar_por_prazo(proximas):
-            print(" ", _formatar(tarefa, disciplinas))
-    else:
-        print("  [AVISO] Nenhuma.")
+        status = None if filtro == "todas" else filtro
+        encontradas = self._servico.listar(status=status)
 
+        if not encontradas:
+            self._leitor.mostrar_aviso("Nenhuma tarefa encontrada com esse filtro.")
+            return
 
-def editar_tarefa():
-    tarefa = _pedir_tarefa()
+        for tarefa in encontradas:
+            print(self._resumo(tarefa))
 
-    if tarefa is None:
-        return
+    def mostrar_prioridades(self):
+        itens = self._servico.prioridades()
 
-    disciplinas = dominio.listar_disciplinas()
+        if not itens:
+            self._leitor.mostrar_aviso("Nenhuma tarefa pendente.")
+            return
 
-    print("Deixe em branco para manter o valor atual.")
+        for tarefa, prioridade in itens:
+            rotulo = ROTULOS_FAIXA[prioridade.faixa]
+            print(f"[{rotulo} | {prioridade.pontuacao} pts] {self._resumo(tarefa)}")
 
-    alteracoes = {}
+    def mostrar_alertas(self):
+        print("\nTarefas atrasadas:")
+        self._mostrar_lista_de_alertas(self._servico.atrasadas())
 
-    titulo = input(
-        f"Título [{tarefa.get('titulo')}]: "
-    ).strip()
+        print("\nTarefas próximas (hoje até 7 dias):")
+        self._mostrar_lista_de_alertas(self._servico.proximas())
 
-    if titulo:
-        alteracoes["titulo"] = titulo
+    def _mostrar_lista_de_alertas(self, tarefas):
+        if not tarefas:
+            print("  [AVISO] Nenhuma.")
+            return
 
-    descricao = input(
-        f"Descrição [{tarefa.get('descricao')}]: "
-    ).strip()
+        for tarefa in tarefas:
+            print(" ", self._resumo(tarefa))
 
-    if descricao:
-        alteracoes["descricao"] = descricao
+    def editar(self):
+        tarefa_id = self._leitor.ler_id("ID da tarefa: ")
 
-    prazo = input(
-        f"Prazo [{tarefa.get('prazo')}] (AAAA-MM-DD): "
-    ).strip()
+        if tarefa_id is None:
+            return
 
-    if prazo:
-        alteracoes["prazo"] = prazo
+        tarefa = self._servico.buscar(tarefa_id)
 
-    importancia = _escolher(
-        f"Importância [{tarefa.get('importancia')}] (Enter mantém):",
-        dominio.IMPORTANCIAS,
-    )
+        print("Deixe em branco para manter o valor atual.")
 
-    if importancia is not None:
-        alteracoes["importancia"] = importancia
+        alteracoes = {}
 
-    if tarefa.get("tipo") == "academica":
-        if disciplinas:
-            _mostrar_disciplinas(disciplinas)
+        titulo = self._leitor.ler_texto(f"Título [{tarefa.titulo}]: ")
 
-            print("Disciplina:")
-            print("  Enter - manter atual")
-            print("  0 - remover vínculo")
-            print("  ID - vincular/trocar disciplina")
+        if titulo:
+            alteracoes["titulo"] = titulo
 
-            texto_id = input(
-                f"Disciplina atual [{tarefa.get('disciplina_id')}]: "
-            ).strip()
+        descricao = self._leitor.ler_texto(f"Descrição [{tarefa.descricao}]: ")
 
-            if texto_id == "0":
-                alteracoes["disciplina_id"] = None
+        if descricao:
+            alteracoes["descricao"] = descricao
 
-            elif texto_id:
-                novo_id = _converter_id(texto_id)
+        prazo = self._leitor.ler_texto(f"Prazo [{tarefa.prazo}] (AAAA-MM-DD): ")
 
-                if novo_id is None:
-                    print("[ERRO] ID inválido.")
-                    return
+        if prazo:
+            alteracoes["prazo"] = prazo
 
-                alteracoes["disciplina_id"] = novo_id
+        importancia = self._leitor.escolher(
+            f"Importância [{tarefa.importancia}] (Enter mantém):",
+            self._servico.IMPORTANCIAS,
+            permitir_vazio=True,
+        )
 
-        else:
-            print("[AVISO] Nenhuma disciplina cadastrada.")
+        if importancia is not None:
+            alteracoes["importancia"] = importancia
 
-    if not alteracoes:
-        print("[AVISO] Nada foi alterado.")
-        return
+        if tarefa.tipo == "academica":
+            disciplinas = self._servico.listar_disciplinas()
 
-    campos, erros = dominio.editar_tarefa(
-        tarefa,
-        alteracoes,
-        disciplinas,
-    )
+            if disciplinas:
+                self._mostrar_disciplinas(disciplinas)
 
-    if erros:
-        _mostrar_erros(erros)
-        return
+                print("Disciplina:")
+                print("  Enter - manter atual")
+                print("  0 - remover vínculo")
+                print("  ID - vincular/trocar disciplina")
 
-    atualizada = dominio.salvar_alteracoes(
-        tarefa["id"],
-        campos,
-    )
+                texto_id = self._leitor.ler_texto(
+                    f"Disciplina atual [{tarefa.disciplina_id}]: "
+                )
 
-    print("[OK] Tarefa atualizada com sucesso.")
-    print(_formatar(atualizada, disciplinas))
+                if texto_id == "0":
+                    alteracoes["disciplina_id"] = None
 
+                elif texto_id:
+                    if not texto_id.isdigit() or int(texto_id) <= 0:
+                        self._leitor.mostrar_erro("ID inválido.")
+                        return
 
-def _mudar_status(novo_status, mensagem_sucesso):
-    tarefa = _pedir_tarefa()
+                    alteracoes["disciplina_id"] = int(texto_id)
+            else:
+                self._leitor.mostrar_aviso("Nenhuma disciplina cadastrada.")
 
-    if tarefa is None:
-        return
+        if not alteracoes:
+            self._leitor.mostrar_aviso("Nada foi alterado.")
+            return
 
-    campos, erros = dominio.alterar_status(
-        tarefa,
-        novo_status,
-    )
+        atualizada = self._servico.atualizar(tarefa.id, **alteracoes)
 
-    if erros:
-        _mostrar_erros(erros)
-        return
+        self._leitor.mostrar_ok("Tarefa atualizada com sucesso.")
+        print(self._resumo(atualizada))
 
-    atualizada = dominio.salvar_alteracoes(
-        tarefa["id"],
-        campos,
-    )
+    def concluir(self):
+        tarefa_id = self._leitor.ler_id("ID da tarefa: ")
 
-    disciplinas = dominio.listar_disciplinas()
+        if tarefa_id is None:
+            return
 
-    print(mensagem_sucesso)
-    print(_formatar(atualizada, disciplinas))
+        tarefa = self._servico.concluir(tarefa_id)
 
+        self._leitor.mostrar_ok("Tarefa concluída com sucesso.")
+        print(self._resumo(tarefa))
 
-def concluir_tarefa():
-    _mudar_status(
-        "concluida",
-        "[OK] Tarefa concluída com sucesso.",
-    )
+    def reabrir(self):
+        tarefa_id = self._leitor.ler_id("ID da tarefa: ")
 
+        if tarefa_id is None:
+            return
 
-def reabrir_tarefa():
-    _mudar_status(
-        "pendente",
-        "[OK] Tarefa reaberta com sucesso.",
-    )
+        tarefa = self._servico.reabrir(tarefa_id)
+
+        self._leitor.mostrar_ok("Tarefa reaberta com sucesso.")
+        print(self._resumo(tarefa))
