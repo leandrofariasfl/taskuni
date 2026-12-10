@@ -55,10 +55,6 @@ class SessaoEstudo(Atividade):
             "data": self.data.isoformat(),
         }
 
-    @classmethod
-    def de_dict(cls, dados):
-        return cls(**dados)
-
     def resumo(self, nome_disciplina=None):
         return (
             f"[{self.id}] {self.assunto} | {self.origem(nome_disciplina)} | "

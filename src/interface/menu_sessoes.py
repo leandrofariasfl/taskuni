@@ -3,8 +3,8 @@
 from .menu import Menu
 from ..repositories.armazenamento_json import ArmazenamentoJSON
 from ..repositories.repo_disciplinas import RepoDisciplinas
-from ..repositories.repo_sessoes_estudo import RepoSessoesEstudo
-from ..services.servico_sessoes_estudo import ServicoSessoesEstudo
+from ..repositories.repo_sessoes import RepoSessoes
+from ..services.servico_sessoes import ServicoSessoes
 
 
 class MenuSessoes(Menu):
@@ -84,7 +84,7 @@ class MenuSessoes(Menu):
 def menu_sessoes():
     """Monta as dependências usadas pelo aplicativo de terminal."""
     armazenamento = ArmazenamentoJSON("src/dados")
-    repo_sessoes = RepoSessoesEstudo(armazenamento)
+    repo_sessoes = RepoSessoes(armazenamento)
     repo_disciplinas = RepoDisciplinas(armazenamento)
-    servico = ServicoSessoesEstudo(repo_sessoes, repo_disciplinas)
+    servico = ServicoSessoes(repo_sessoes, repo_disciplinas)
     MenuSessoes(servico).executar()
