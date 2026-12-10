@@ -1,11 +1,6 @@
 """Menu de terminal para registrar e consultar sessões de estudo."""
 
 from .menu import Menu
-from ..repositories.armazenamento_json import ArmazenamentoJSON
-from ..repositories.repo_disciplinas import RepoDisciplinas
-from ..repositories.repo_sessoes import RepoSessoes
-from ..services.servico_sessoes import ServicoSessoes
-
 
 class MenuSessoes(Menu):
     titulo = "SESSÕES DE ESTUDO"
@@ -80,11 +75,3 @@ class MenuSessoes(Menu):
         self._servico.remover(sessao_id)
         self._leitor.mostrar_ok("Sessão removida com sucesso.")
 
-
-def menu_sessoes():
-    """Monta as dependências usadas pelo aplicativo de terminal."""
-    armazenamento = ArmazenamentoJSON("src/dados")
-    repo_sessoes = RepoSessoes(armazenamento)
-    repo_disciplinas = RepoDisciplinas(armazenamento)
-    servico = ServicoSessoes(repo_sessoes, repo_disciplinas)
-    MenuSessoes(servico).executar()

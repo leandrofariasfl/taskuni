@@ -1,13 +1,6 @@
 """Menu de terminal de avaliações."""
 
-from pathlib import Path
-
 from .menu import Menu
-from ..repositories.armazenamento_json import ArmazenamentoJSON
-from ..repositories.repo_avaliacoes import RepoAvaliacoes
-from ..repositories.repo_disciplinas import RepoDisciplinas
-from ..services.servico_avaliacoes import ServicoAvaliacoes
-
 
 class MenuAvaliacoes(Menu):
     titulo = "AVALIAÇÕES"
@@ -102,10 +95,3 @@ class MenuAvaliacoes(Menu):
             return
         self._leitor.mostrar_ok(f"Média geral da disciplina: {media:.1f}")
 
-# TODO(T3): remover quando a Aplicacao montar o menu.
-def menu_avaliacoes():
-    armazenamento = ArmazenamentoJSON(Path(__file__).resolve().parents[1] / "dados")
-    servico = ServicoAvaliacoes(
-        RepoAvaliacoes(armazenamento), RepoDisciplinas(armazenamento),
-    )
-    MenuAvaliacoes(servico).executar()
