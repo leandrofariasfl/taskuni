@@ -1,232 +1,111 @@
-"""Interface de terminal para avaliações."""
+"""Menu de terminal de avaliações."""
 
-from ..academico import avaliacoes as dominio
-from ..academico import disciplinas as dominio_disciplinas
+from pathlib import Path
 
-
-def _ler_id(pergunta):
-    texto = input(pergunta).strip()
-
-    if not texto.isdigit():
-        print("[ERRO] ID inválido.")
-        return None
-
-    return int(texto)
+from .menu import Menu
+from ..repositories.armazenamento_json import ArmazenamentoJSON
+from ..repositories.repo_avaliacoes import RepoAvaliacoes
+from ..repositories.repo_disciplinas import RepoDisciplinas
+from ..services.servico_avaliacoes import ServicoAvaliacoes
 
 
-def _ler_nota(pergunta):
-    texto = input(pergunta).strip().replace(",", ".")
+class MenuAvaliacoes(Menu):
+    titulo = "AVALIAÇÕES"
 
-    try:
-        return float(texto)
-    except ValueError:
-        print("[ERRO] Nota inválida.")
-        return None
+    def __init__(self, servico, leitor=None):
+        super().__init__(leitor)
+        self._servico = servico
 
+    def opcoes(self):
+        return {
+            "1": ("Registrar notas", self.adicionar),
+            "2": ("Listar notas", self.listar),
+            "3": ("Atualizar notas", self.atualizar),
+            "4": ("Remover registro", self.remover),
+            "5": ("Ver média da disciplina", self.mostrar_media),
+        }
 
-def _mostrar_erros(erros):
-    print("[ERRO] Não foi possível concluir a operação:")
+    def _mostrar_disciplinas(self):
+        disciplinas = self._servico.listar_disciplinas()
+        if not disciplinas:
+            self._leitor.mostrar_aviso("Nenhuma disciplina cadastrada.")
+            return False
+        print("Disciplinas cadastradas:")
+        for disciplina in disciplinas:
+            print(f"  [{disciplina.id}] {disciplina.nome}")
+        return True
 
-    for erro in erros:
-        print(" -", erro)
+    def _mostrar_avaliacao(self, avaliacao):
+        nome = self._servico.nome_disciplina(avaliacao.disciplina_id)
+        print(f"{avaliacao} | Disciplina: {nome}")
 
-
-def _mostrar_disciplinas():
-    disciplinas = dominio_disciplinas.listar_disciplinas()
-
-    if not disciplinas:
-        print("[AVISO] Nenhuma disciplina cadastrada.")
-        return []
-
-    print("Disciplinas cadastradas:")
-
-    for disciplina in disciplinas:
-        print(f"  [{disciplina['id']}] {disciplina['nome']}")
-
-    return disciplinas
-
-
-def _nome_disciplina(disciplina_id):
-    disciplina = dominio_disciplinas.buscar_disciplina(disciplina_id)
-
-    if disciplina is None:
-        return "Disciplina desconhecida"
-
-    return disciplina["nome"]
-
-
-def _formatar(avaliacao):
-    total = dominio.calcular_nota_unidade(avaliacao)
-
-    return (
-        f"[{avaliacao['id']}] "
-        f"{_nome_disciplina(avaliacao['disciplina_id'])} | "
-        f"UP{avaliacao['unidade']} | "
-        f"ME: {avaliacao['me']:.1f}/2 | "
-        f"Principal: {avaliacao['principal']:.1f}/8 | "
-        f"Total: {total:.1f}/10"
-    )
-
-
-def menu_avaliacoes():
-    opcoes = {
-        "1": registrar_avaliacao,
-        "2": listar_avaliacoes,
-        "3": atualizar_avaliacao,
-        "4": remover_avaliacao,
-        "5": mostrar_media,
-    }
-
-    while True:
-        print("\n------------------------")
-        print("       AVALIAÇÕES")
-        print("------------------------\n")
-
-        print("1 - Registrar notas")
-        print("2 - Listar notas")
-        print("3 - Atualizar notas")
-        print("4 - Remover registro")
-        print("5 - Ver média da disciplina")
-        print("0 - Voltar")
-
-        escolha = input("\nEscolha uma opção: ").strip()
-
-        if escolha == "0":
+    def adicionar(self):
+        if not self._mostrar_disciplinas():
             return
+        disciplina_id = self._leitor.ler_id("ID da disciplina: ")
+        if disciplina_id is None:
+            return
+        unidade = self._leitor.ler_id("Unidade (1 ou 2): ")
+        if unidade is None:
+            return
+        me = self._leitor.ler_nota("Nota da ME (0 a 2): ")
+        if me is None:
+            return
+        principal = self._leitor.ler_nota("Nota principal (0 a 8): ")
+        if principal is None:
+            return
+        avaliacao = self._servico.adicionar(disciplina_id, unidade, me, principal)
+        self._leitor.mostrar_ok("Avaliação registrada com sucesso.")
+        self._mostrar_avaliacao(avaliacao)
 
-        acao = opcoes.get(escolha)
+    def listar(self):
+        avaliacoes = self._servico.listar()
+        if not avaliacoes:
+            self._leitor.mostrar_aviso("Nenhuma avaliação registrada.")
+            return
+        for avaliacao in avaliacoes:
+            self._mostrar_avaliacao(avaliacao)
 
-        if acao is None:
-            print("\n[ERRO] Opção inválida.")
-            continue
+    def atualizar(self):
+        avaliacao_id = self._leitor.ler_id("ID da avaliação: ")
+        if avaliacao_id is None:
+            return
+        self._mostrar_avaliacao(self._servico.buscar(avaliacao_id))
+        me = self._leitor.ler_nota("Nova nota da ME (0 a 2): ")
+        if me is None:
+            return
+        principal = self._leitor.ler_nota("Nova nota principal (0 a 8): ")
+        if principal is None:
+            return
+        atualizada = self._servico.atualizar(avaliacao_id, me, principal)
+        self._leitor.mostrar_ok("Avaliação atualizada com sucesso.")
+        self._mostrar_avaliacao(atualizada)
 
-        acao()
+    def remover(self):
+        avaliacao_id = self._leitor.ler_id("ID da avaliação: ")
+        if avaliacao_id is None:
+            return
+        self._servico.remover(avaliacao_id)
+        self._leitor.mostrar_ok("Avaliação removida com sucesso.")
 
+    def mostrar_media(self):
+        if not self._mostrar_disciplinas():
+            return
+        disciplina_id = self._leitor.ler_id("ID da disciplina: ")
+        if disciplina_id is None:
+            return
+        media = self._servico.media_geral(disciplina_id)
+        if media is None:
+            self._leitor.mostrar_aviso(
+                "Ainda não há notas das duas unidades para calcular a média geral."
+            )
+            return
+        self._leitor.mostrar_ok(f"Média geral da disciplina: {media:.1f}")
 
-def registrar_avaliacao():
-    disciplinas = _mostrar_disciplinas()
-
-    if not disciplinas:
-        return
-
-    disciplina_id = _ler_id("ID da disciplina: ")
-
-    if disciplina_id is None:
-        return
-
-    unidade = _ler_id("Unidade (1 ou 2): ")
-
-    if unidade is None:
-        return
-
-    me = _ler_nota("Nota da ME (0 a 2): ")
-
-    if me is None:
-        return
-
-    principal = _ler_nota("Nota principal (0 a 8): ")
-
-    if principal is None:
-        return
-
-    avaliacao, erros = dominio.registrar_avaliacao(
-        disciplina_id,
-        unidade,
-        me,
-        principal,
+# TODO(T3): remover quando a Aplicacao montar o menu.
+def menu_avaliacoes():
+    armazenamento = ArmazenamentoJSON(Path(__file__).resolve().parents[1] / "dados")
+    servico = ServicoAvaliacoes(
+        RepoAvaliacoes(armazenamento), RepoDisciplinas(armazenamento),
     )
-
-    if erros:
-        _mostrar_erros(erros)
-        return
-
-    print("[OK] Avaliação registrada com sucesso.")
-    print(_formatar(avaliacao))
-
-
-def listar_avaliacoes():
-    avaliacoes = dominio.listar_avaliacoes()
-
-    if not avaliacoes:
-        print("[AVISO] Nenhuma avaliação registrada.")
-        return
-
-    for avaliacao in avaliacoes:
-        print(_formatar(avaliacao))
-
-
-def atualizar_avaliacao():
-    avaliacao_id = _ler_id("ID da avaliação: ")
-
-    if avaliacao_id is None:
-        return
-
-    avaliacao = dominio.buscar_avaliacao(avaliacao_id)
-
-    if avaliacao is None:
-        print("[ERRO] Avaliação não encontrada.")
-        return
-
-    print(_formatar(avaliacao))
-
-    me = _ler_nota("Nova nota da ME (0 a 2): ")
-
-    if me is None:
-        return
-
-    principal = _ler_nota("Nova nota principal (0 a 8): ")
-
-    if principal is None:
-        return
-
-    atualizada, erros = dominio.atualizar_avaliacao(
-        avaliacao_id,
-        me,
-        principal,
-    )
-
-    if erros:
-        _mostrar_erros(erros)
-        return
-
-    print("[OK] Avaliação atualizada com sucesso.")
-    print(_formatar(atualizada))
-
-
-def remover_avaliacao():
-    avaliacao_id = _ler_id("ID da avaliação: ")
-
-    if avaliacao_id is None:
-        return
-
-    sucesso, erros = dominio.remover_avaliacao(avaliacao_id)
-
-    if erros:
-        _mostrar_erros(erros)
-        return
-
-    if sucesso:
-        print("[OK] Avaliação removida com sucesso.")
-
-
-def mostrar_media():
-    disciplinas = _mostrar_disciplinas()
-
-    if not disciplinas:
-        return
-
-    disciplina_id = _ler_id("ID da disciplina: ")
-
-    if disciplina_id is None:
-        return
-
-    media = dominio.calcular_media_geral(disciplina_id)
-
-    if media is None:
-        print(
-            "[AVISO] Ainda não há notas das duas unidades "
-            "para calcular a média geral."
-        )
-        return
-
-    print(f"[OK] Média geral da disciplina: {media:.1f}")
+    MenuAvaliacoes(servico).executar()

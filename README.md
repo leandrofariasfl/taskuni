@@ -695,7 +695,7 @@ Atualize esta tabela ao terminar cada trilha.
 | Base (`EntidadeBase`, `Atividade`, `Repositorio`, `ArmazenamentoJSON`, `Leitor`, `Menu`) | Pessoa 1 | [x] | [x] | n/a | [x] |
 | Conteúdos | Pessoa 1 | [x] | [x] | [x] | [x] |
 | Disciplinas + cascata | Pessoa 2 | [X] | [x] | [X] | [X] |
-| Avaliações | Pessoa 3 | [ ] | [ ] | [ ] | [ ] |
+| Avaliações | Pessoa 3 | [x] | [x] | [x] | [x] |
 | Tarefas + Prioridade | Pessoa 4 | [ ] | [ ] | [ ] | [ ] |
 | Sessões de estudo | Pessoa 5 | [ ] | [ ] | [ ] | [ ] |
 | `Aplicacao`, `MenuPrincipal`, `main.py` | Pessoa 1 | n/a | n/a | n/a | [ ] |
