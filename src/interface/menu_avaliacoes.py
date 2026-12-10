@@ -102,9 +102,8 @@ class MenuAvaliacoes(Menu):
             return
         self._leitor.mostrar_ok(f"Média geral da disciplina: {media:.1f}")
 
-
+# TODO(T3): remover quando a Aplicacao montar o menu.
 def menu_avaliacoes():
-    """Ponto de entrada compatível com o menu principal atual."""
     armazenamento = ArmazenamentoJSON(Path(__file__).resolve().parents[1] / "dados")
     servico = ServicoAvaliacoes(
         RepoAvaliacoes(armazenamento), RepoDisciplinas(armazenamento),
