@@ -1,43 +1,40 @@
 """Menu principal do TASKUNI."""
 
-from .menu_disciplinas import menu_disciplinas
-from .menu_conteudos import menu_conteudos
-from .menu_tarefas import menu_tarefas
-from .menu_avaliacoes import menu_avaliacoes
-from .menu_sessoes import menu_sessoes
+from .menu import Menu
 
 
-def executar():
-    opcoes = {
-        "1": menu_disciplinas,
-        "2": menu_conteudos,
-        "3": menu_tarefas,
-        "4": menu_avaliacoes,
-        "5": menu_sessoes,
-    }
+class MenuPrincipal(Menu):
+    """Só liga o menu principal aos submenus, que já chegam montados."""
 
-    while True:
-        print("\n========================")
-        print("        TASKUNI")
-        print("========================\n")
+    titulo = "TASKUNI"
+    SEPARADOR = "="
+    ROTULO_SAIDA = "Sair"
 
-        print("1 - Disciplinas")
-        print("2 - Conteúdos")
-        print("3 - Tarefas")
-        print("4 - Avaliações")
-        print("5 - Sessões de estudo")
-        print("0 - Sair")
+    def __init__(
+        self,
+        menu_disciplinas,
+        menu_conteudos,
+        menu_tarefas,
+        menu_avaliacoes,
+        menu_sessoes,
+        leitor=None,
+    ):
+        super().__init__(leitor)
+        self._menu_disciplinas = menu_disciplinas
+        self._menu_conteudos = menu_conteudos
+        self._menu_tarefas = menu_tarefas
+        self._menu_avaliacoes = menu_avaliacoes
+        self._menu_sessoes = menu_sessoes
 
-        escolha = input("\nEscolha uma opção: ").strip()
+    def opcoes(self):
+        return {
+            "1": ("Disciplinas", self._menu_disciplinas.executar),
+            "2": ("Conteúdos", self._menu_conteudos.executar),
+            "3": ("Tarefas", self._menu_tarefas.executar),
+            "4": ("Avaliações", self._menu_avaliacoes.executar),
+            "5": ("Sessões de estudo", self._menu_sessoes.executar),
+        }
 
-        if escolha == "0":
-            print("\nAté logo!")
-            break
-
-        acao = opcoes.get(escolha)
-
-        if acao is None:
-            print("\n[ERRO] Opção inválida.")
-            continue
-
-        acao()
+    def executar(self):
+        super().executar()
+        print("\nAté logo!")

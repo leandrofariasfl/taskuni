@@ -696,11 +696,11 @@ Atualize esta tabela ao terminar cada trilha.
 | Conteúdos | Pessoa 1 | [x] | [x] | [x] | [x] |
 | Disciplinas + cascata | Pessoa 2 | [X] | [x] | [X] | [X] |
 | Avaliações | Pessoa 3 | [x] | [x] | [x] | [x] |
-| Tarefas + Prioridade | Pessoa 4 | [ ] | [ ] | [ ] | [ ] |
-| Sessões de estudo | Pessoa 5 | [ ] | [ ] | [ ] | [ ] |
-| `Aplicacao`, `MenuPrincipal`, `main.py` | Pessoa 1 | n/a | n/a | n/a | [ ] |
-| Teste de integração | Pessoa 5 | | | | [ ] |
-| Documentação (README e REGRAS_NEGOCIO) | Pessoa 3 | | | | [ ] |
+| Tarefas + Prioridade | Pessoa 4 | [x] | [x] | [x] | [x] |
+| Sessões de estudo | Pessoa 5 | [x] | [x] | [x] | [x] |
+| `Aplicacao`, `MenuPrincipal`, `main.py` | Pessoa 1 | n/a | n/a | n/a | [x] |
+| Teste de integração | Pessoa 5 | | | | [x] |
+| Documentação (README e REGRAS_NEGOCIO) | Pessoa 3 | | | | [x] |
 
 ---
 

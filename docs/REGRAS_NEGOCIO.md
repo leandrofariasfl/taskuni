@@ -1,8 +1,10 @@
 # Regras de Negócio — TASKUNI
 
-Este documento registra as principais regras de negócio do sistema.
+Este documento registra as regras de negócio do sistema.
 
-O objetivo é garantir que todos os integrantes compreendam o comportamento esperado das funcionalidades e evitem implementar regras diferentes para a mesma entidade.
+O objetivo é garantir que todos os integrantes compreendam o comportamento esperado de cada funcionalidade e não implementem regras diferentes para a mesma entidade.
+
+Onde cada regra é aplicada está descrito na seção 11 e a arquitetura completa está no `README.md`.
 
 ---
 
@@ -21,14 +23,23 @@ professor
 ## Regras
 
 - o nome é obrigatório;
-- não devem existir disciplinas duplicadas pelo nome;
-- professor é opcional;
+- não devem existir disciplinas duplicadas pelo nome (sem diferenciar maiúsculas e minúsculas);
+- professor é opcional; texto em branco é tratado como "não informado" (`None`);
 - o ID é gerado automaticamente;
 - o usuário não escolhe o ID.
 
-## Remoção
+## Remoção (cascata)
 
-Ao remover uma disciplina, seus conteúdos vinculados também são removidos.
+Ao remover uma disciplina, os registros ligados a ela recebem tratamentos diferentes:
+
+| Registro | O que acontece |
+|---|---|
+| Conteúdos | **Removidos**, pois não existem sem disciplina |
+| Avaliações | **Preservadas**, com `disciplina_id = None` |
+| Tarefas | **Preservadas**, com `disciplina_id = None` |
+| Sessões de estudo | **Preservadas**, com `disciplina_id = None` |
+
+Motivo: notas, tarefas e sessões fazem parte do histórico do estudante e não devem ser perdidas quando uma matéria sai da lista.
 
 Os relacionamentos utilizam `disciplina_id`.
 
@@ -51,7 +62,8 @@ titulo
 - título obrigatório;
 - disciplina obrigatória;
 - a disciplina informada deve existir;
-- a relação é armazenada através de `disciplina_id`.
+- a relação é armazenada através de `disciplina_id`;
+- o conteúdo não muda de disciplina.
 
 Um conteúdo não pode existir sem disciplina.
 
@@ -96,6 +108,13 @@ pendente
 concluida
 ```
 
+## Campos obrigatórios
+
+- título;
+- descrição;
+- prazo válido;
+- importância e status dentre os valores acima.
+
 ## Tarefa pessoal
 
 Uma tarefa pessoal deve possuir:
@@ -121,7 +140,7 @@ ou:
 disciplina_id = ID de uma disciplina existente
 ```
 
-O vínculo é opcional porque existem obrigações acadêmicas que não pertencem diretamente a uma matéria.
+O vínculo é opcional porque existem obrigações acadêmicas que não pertencem diretamente a uma matéria. Uma tarefa acadêmica também fica com `disciplina_id = None` quando sua disciplina é removida.
 
 ## Prazo
 
@@ -137,6 +156,11 @@ Exemplo:
 2026-10-15
 ```
 
+## Concluir e reabrir
+
+- concluir uma tarefa que já está concluída é um erro;
+- reabrir uma tarefa que já está pendente é um erro.
+
 ---
 
 # 4. Prioridade das tarefas
@@ -150,7 +174,7 @@ Ela é calculada usando importância e urgência.
 ```text
 baixa = 1
 media = 2
-alta = 3
+alta  = 3
 ```
 
 ## Urgência
@@ -169,7 +193,17 @@ mais de 7 dias = 1
 pontuação = importância + urgência
 ```
 
-Depois a tarefa é classificada em faixa de atenção.
+## Faixa de atenção
+
+```text
+pontuação >= 6  ->  alta
+pontuação >= 4  ->  média
+caso contrário  ->  baixa
+```
+
+## Ordenação
+
+Da maior pontuação para a menor. Em caso de empate, vem primeiro o prazo mais próximo e, persistindo o empate, o menor ID.
 
 ## Atraso
 
@@ -179,9 +213,13 @@ Uma tarefa só é considerada atrasada quando:
 status = pendente
 ```
 
-e o prazo já passou.
+e o prazo já passou. Uma tarefa com prazo hoje não está atrasada.
 
-Tarefas concluídas não são classificadas como atrasadas.
+Tarefas concluídas não são classificadas como atrasadas e não têm prioridade.
+
+## Tarefas próximas
+
+Tarefas pendentes com prazo entre hoje e os próximos 7 dias, inclusive.
 
 ---
 
@@ -217,6 +255,8 @@ Intervalo:
 0 até 8
 ```
 
+Os limites são inclusivos. Valores não numéricos (inclusive `True` e `False`) são inválidos.
+
 ## Nota da unidade
 
 ```text
@@ -239,6 +279,14 @@ Quando UP1 e UP2 existem:
 ```text
 Média = (UP1 + UP2) / 2
 ```
+
+Se faltar uma das unidades, a média não é calculada.
+
+## Disciplina
+
+- ao **registrar** uma avaliação, a disciplina é obrigatória e deve existir;
+- depois do registro, a avaliação pode ficar **sem disciplina** (`disciplina_id = None`) se a disciplina for removida, e a nota é preservada;
+- a unidade e a disciplina não podem ser alteradas em uma avaliação existente. Para corrigir, atualiza-se `ME` e `Principal`.
 
 ## Duplicidade
 
@@ -318,6 +366,8 @@ ou vinculada:
 disciplina_id = ID válido
 ```
 
+Também fica sem disciplina quando a disciplina é removida.
+
 ## Assunto
 
 É obrigatório.
@@ -385,6 +435,12 @@ ID inicial = 1
 
 IDs não devem ser alterados durante atualização.
 
+## Reaproveitamento de IDs
+
+Como o próximo ID é `maior ID + 1`, ao remover o registro de maior ID o número é reaproveitado pelo próximo cadastro.
+
+Por isso, avaliações, tarefas e sessões **não mantêm** o `disciplina_id` de uma disciplina removida: ficam com `None`. Se mantivessem, um registro antigo passaria a pertencer à disciplina nova que recebesse o mesmo ID.
+
 ---
 
 # 8. Relacionamentos
@@ -402,7 +458,7 @@ sessao.disciplina_id
 
 O nome da disciplina não é armazenado novamente nessas entidades.
 
-Isso reduz duplicação.
+Isso reduz duplicação. Quando é preciso mostrar o nome, o serviço consulta a disciplina pelo ID.
 
 ---
 
@@ -429,39 +485,43 @@ quando a intenção for ausência de relacionamento.
 
 ---
 
-# 10. Interface
+# 10. Erros
 
-A interface é responsável por:
+Quando uma regra é violada, o sistema lança `ErroDeNegocio` com uma mensagem legível.
 
-- apresentar menus;
-- receber entrada do usuário;
-- converter entradas simples;
-- mostrar mensagens;
-- formatar dados.
+- **quem lança:** as entidades (nos setters) e os serviços;
+- **quem captura:** apenas `Menu.executar()`, que mostra `[ERRO] mensagem`;
+- o sistema não devolve tuplas `(resultado, erros)`.
 
-A interface não deve definir regras acadêmicas.
+Padrão de mensagens exibidas ao usuário:
 
-Exemplo:
+```text
+[OK]    operação concluída
+[AVISO] informação ou ausência de registros
+[ERRO]  operação inválida ou não concluída
+```
+
+---
+
+# 11. Onde cada regra é aplicada
+
+A arquitetura tem camadas, e cada regra pertence a uma delas.
+
+## Interface (`src/interface/`)
+
+Apresenta menus, recebe a entrada, converte entradas simples, mostra mensagens e formata dados.
+
+A interface não define regras acadêmicas.
+
+Exemplo, só a interface identifica:
 
 ```text
 "abc" não é ID
 ```
 
-pode ser identificado pela interface.
+## Models (`src/models/`)
 
-Mas:
-
-```text
-ID 50 não corresponde a nenhuma disciplina
-```
-
-é uma validação do domínio.
-
----
-
-# 11. Domínio
-
-O domínio concentra as decisões do sistema.
+Guardam os dados e **protegem as próprias regras** nos setters.
 
 Exemplos:
 
@@ -474,11 +534,22 @@ conteúdo precisa de disciplina
 
 Essas regras não devem ficar apenas no menu.
 
----
+## Serviços (`src/services/`)
 
-# 12. Persistência
+Orquestram as operações e aplicam as regras que dependem de **outros registros**.
 
-A persistência é responsável por:
+Exemplos:
+
+```text
+ID 50 não corresponde a nenhuma disciplina
+já existe uma disciplina com esse nome
+já existe UP1 para essa disciplina
+remover disciplina afeta conteúdos, avaliações, tarefas e sessões
+```
+
+## Repositórios (`src/repositories/`)
+
+Salvam e recuperam dados:
 
 ```text
 adicionar
@@ -486,24 +557,15 @@ listar
 buscar
 atualizar
 remover
-salvar
 ```
 
-Ela não deve decidir regras acadêmicas.
+Não decidem regras acadêmicas.
 
-## `_armazenamento.py`
-
-Centraliza:
-
-- leitura dos JSONs;
-- gravação;
-- caminhos;
-- criação da pasta;
-- geração de IDs.
+O `ArmazenamentoJSON` centraliza a leitura e a gravação dos arquivos, a criação da pasta e o tratamento de arquivo corrompido.
 
 ---
 
-# 13. Dados armazenados e derivados
+# 12. Dados armazenados e derivados
 
 ## Armazenados
 
@@ -536,41 +598,30 @@ Regra geral:
 
 ---
 
-# 14. Convenções do projeto
+# 13. Convenções do projeto
 
-## Interface
-
-```text
-src/interface/
-```
-
-## Regras acadêmicas
+## Pastas
 
 ```text
-src/academico/
+src/models/        entidades
+src/repositories/  persistência
+src/services/      regras e orquestração
+src/interface/     terminal
+src/dados/         arquivos JSON (não versionados)
+tests/             espelha a estrutura de src/
 ```
 
-## Regras de estudos
+## Nomenclatura
 
-```text
-src/estudos/
-```
+- pastas em inglês;
+- arquivos, classes, métodos e variáveis em português, sem acentos e sem `ç`;
+- palavras da linguagem permanecem em inglês (`class`, `raise`, `__init__`).
 
-## Persistência
-
-```text
-src/persistencia/
-```
-
-## Análises compartilhadas
-
-```text
-src/sistema/
-```
+Detalhes e exemplos estão no `README.md`.
 
 ---
 
-# 15. Regra para novas funcionalidades
+# 14. Regra para novas funcionalidades
 
 Antes de implementar, perguntar:
 
@@ -579,8 +630,9 @@ Antes de implementar, perguntar:
 3. Quais campos são obrigatórios?
 4. Quais relacionamentos existem?
 5. Quais entradas são inválidas?
-6. Qual módulo deve conter a regra?
+6. Qual camada deve conter a regra (model, serviço ou interface)?
 7. O menu está apenas coletando e apresentando informações?
-8. A persistência está apenas salvando e recuperando dados?
+8. O repositório está apenas salvando e recuperando dados?
+9. O que acontece com este registro quando a disciplina é removida?
 
 Isso ajuda a evitar mistura de responsabilidades.
