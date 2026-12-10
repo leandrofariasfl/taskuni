@@ -1,7 +1,7 @@
 """Ponto de entrada do TASKUNI."""
 
-from src.interface.menu_principal import executar
+from src.aplicacao import Aplicacao
 
 
 if __name__ == "__main__":
-    executar()
+    Aplicacao().executar()
