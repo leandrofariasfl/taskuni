@@ -8,8 +8,15 @@ class RepoSessoes(Repositorio):
     def _nome_arquivo(self):
         return "sessoes_estudo"
 
-    def _entidade_de(self, dados):
-        return SessaoEstudo.de_dict(dados)    
+    def _entidade_de(self, dados): 
+        return SessaoEstudo(
+            dados["id"],
+            dados.get("tipo", "academica"),
+            dados.get("disciplina_id"),
+            dados["assunto"],
+            dados["duracao_min"],
+            dados["data"],
+        )    
     
     def desvincular_disciplina(self, disciplina_id):
         
